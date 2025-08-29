@@ -1,0 +1,98 @@
+1) call server, get Auth URL from WWW-Authorization
+curl -v -X POST https://mcp.mxschell.people.aws.dev/mcp
+curl -v -X POST https://mcp.infobip.com/whatsapp/mcp
+
+Response:
+< www-authenticate: Bearer realm="saas-booking-mcp-server", resource="https://mcp.mxschell.people.aws.dev/.well-known/oauth-protected-resource"
+< www-authenticate: Bearer resource_metadata="https://mcp.infobip.com/whatsapp/.well-known/oauth-authorization-server"
+
+2) Get information from well-known endpoint
+curl https://mcp.mxschell.people.aws.dev/.well-known/oauth-protected-resource
+
+Response:
+{"resource":"https://mcp.mxschell.people.aws.dev/mcp","authorization_servers":["https://d3s4uke0rojejh.cloudfront.net"],"scopes_supported":["openid","profile","email"],"bearer_methods_supported":["header"]}%
+
+3) Get openid configuration
+curl https://d3s4uke0rojejh.cloudfront.net/.well-known/openid-configuration
+
+Response:
+{
+  "authorization_endpoint": "https://mcp-server-181092194990.auth.us-east-1.amazoncognito.com/oauth2/authorize",
+  "code_challenge_methods_supported": [
+    "S256"
+  ],
+  "end_session_endpoint": "https://mcp-server-181092194990.auth.us-east-1.amazoncognito.com/logout",
+  "grant_types_supported": [
+    "authorization_code",
+    "refresh_token",
+    "client_credentials"
+  ],
+  "id_token_signing_alg_values_supported": [
+    "RS256"
+  ],
+  "issuer": "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_0qxNVo833",
+  "jwks_uri": "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_0qxNVo833/.well-known/jwks.json",
+  "response_types_supported": [
+    "code",
+    "token"
+  ],
+  "revocation_endpoint": "https://mcp-server-181092194990.auth.us-east-1.amazoncognito.com/oauth2/revoke",
+  "scopes_supported": [
+    "openid",
+    "email",
+    "phone",
+    "profile"
+  ],
+  "subject_types_supported": [
+    "public"
+  ],
+  "token_endpoint": "https://mcp-server-181092194990.auth.us-east-1.amazoncognito.com/oauth2/token",
+  "token_endpoint_auth_methods_supported": [
+    "client_secret_basic",
+    "client_secret_post"
+  ],
+  "userinfo_endpoint": "https://mcp-server-181092194990.auth.us-east-1.amazoncognito.com/oauth2/userInfo",
+  "registration_endpoint": "https://ay9qtypnqe.execute-api.us-east-1.amazonaws.com/prod/register"
+}%
+
+4) Register own client using registration endpoint:
+curl -X POST https://ay9qtypnqe.execute-api.us-east-1.amazonaws.com/prod/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "client_name": "spring-ai-mcp-client",
+    "redirect_uris": ["https://localhost/callback"],
+    "grant_types": ["authorization_code"],
+    "response_types": ["code"],
+    "token_endpoint_auth_method": "client_secret_basic",
+    "scope": "openid profile email"
+  }'
+
+{"client_id":"67rj9b358u3qep5s3p3e1t6m0g","client_id_issued_at":1756313635,"redirect_uris":["https://localhost/callback"],"grant_types":["authorization_code"],"response_types":["code"],"token_endpoint_auth_method":"client_secret_basic","client_secret":"pa55bbdif18sjlmai0nmp5oteb3evu40c510gu06j0ab50is9r4","client_secret_expires_at":0,"client_name":"spring-ai-mcp-client","scope":"openid profile email"}%
+
+
+5) Build the authorization URL:
+https://mcp-server-181092194990.auth.us-east-1.amazoncognito.com/oauth2/authorize
+  ?response_type=code
+  &client_id=67rj9b358u3qep5s3p3e1t6m0g
+  &redirect_uri=https://localhost/callback
+  &scope=openid+profile+email
+
+Client Secret: 1tDKTEW1UAl1RnXattCJh4Mcy0jm9iRD
+Authorization URL: https://auth.infobip.com/realms/infobip/protocol/openid-connect/auth?response_type=code&client_id=c29a4309-b574-4b24-9da3-1f6ec9c00531&redirect_uri=https%3A%2F%2Flocalhost%2Fcallback&scope=profile%2Bemail
+
+
+Authenticate in popup login dialog
+
+6) After redirecting copy the code:
+https://localhost/callback?code=f194f678-b306-451d-894a-fda31c543407
+
+7) Send request to generate JWT:
+curl -X POST "https://mcp-server-181092194990.auth.us-east-1.amazoncognito.com/oauth2/token" \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "grant_type=authorization_code" \
+  -d "client_id=67rj9b358u3qep5s3p3e1t6m0g" \
+  -d "client_secret=pa55bbdif18sjlmai0nmp5oteb3evu40c510gu06j0ab50is9r4" \
+  -d "redirect_uri=https://localhost/callback" \
+  -d "code=6e5e7d97-9d2d-4f81-a2a8-5af1ee236c7d"
+
+{"id_token":"eyJraWQiOiJocENSZnJCUFFkekJMeWR4UHErbnFMYUNhVDAxOUpTaVBaeUg3Zko2S2o4PSIsImFsZyI6IlJTMjU2In0.eyJhdF9oYXNoIjoiUnFlc0ZzblNCUGU4ZGlPUkloblhwUSIsInN1YiI6Ijk0NThjNDM4LTYwMDEtNzBmZS1lODYxLWNlMzU0NjBjNTJlMyIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJjdXN0b206dGVuYW50VGllciI6ImJhc2ljIiwiaXNzIjoiaHR0cHM6XC9cL2NvZ25pdG8taWRwLnVzLWVhc3QtMS5hbWF6b25hd3MuY29tXC91cy1lYXN0LTFfMHF4TlZvODMzIiwiY29nbml0bzp1c2VybmFtZSI6Im1jcC11c2VyMSIsIm9yaWdpbl9qdGkiOiI3ZWFiZjlkZC1kOWEwLTRkNDQtOTZhOS00Yjk0NTdlMzM0Y2YiLCJjdXN0b206dGVuYW50SWQiOiJVU0VSX01FVFgxNE5IX0FCTEFJUiIsImF1ZCI6IjY3cmo5YjM1OHUzcWVwNXMzcDNlMXQ2bTBnIiwiZXZlbnRfaWQiOiJlNDMwMTU1YS1jMzIwLTQzZWYtYmY5Yi0wMzA5MzgzYTdjNDUiLCJ0b2tlbl91c2UiOiJpZCIsImF1dGhfdGltZSI6MTc1NjM3MjkzNSwiZXhwIjoxNzU2Mzc2NTM1LCJpYXQiOjE3NTYzNzI5MzYsImp0aSI6IjAwNTYyYjdiLWYyYWEtNGY5Yy1hNTFiLTlkNDZmOGRkNDc4MCIsImVtYWlsIjoibXhzY2hlbGxAYW1hem9uLmRlIn0.UxARHufxtYzYXoU3wPddXJINdZ5oKDRXCVPmzKN7rhpkztudj6GfNFB-KrNKbz5JWC-iQHvduTlf_N3BkuEiL0XUBc4yvu9jbwS0fBYyoefr1-3lKagXbvgl_uzFhx3LAJPeezqHLYciw2H4GjjubPLfhxBz5pQU9l-ur4CcoltlGC-vsk6X8I6IgJ3iBIUyetnvcCeHyziOObH2FRN_2sQd-6n01EW_C0pTKHb1mpRz9X5UIxEBP6MESaxfOFTbIp4MPxePioqiO2QD5WtEsxbjJptxn9M1-5WxKusTrudquSr5frUeZbasS8UliE6fkpG5lIYTLpnpDjW4zyq7sA","access_token":"eyJraWQiOiJ0ZTA3MVdlRjV1MWNuekhqUVJuenh5MXRubFRERHJjQ3lwdmtPT0ppUGlrPSIsImFsZyI6IlJTMjU2In0.eyJzdWIiOiI5NDU4YzQzOC02MDAxLTcwZmUtZTg2MS1jZTM1NDYwYzUyZTMiLCJjdXN0b206dGVuYW50VGllciI6ImJhc2ljIiwiaXNzIjoiaHR0cHM6XC9cL2NvZ25pdG8taWRwLnVzLWVhc3QtMS5hbWF6b25hd3MuY29tXC91cy1lYXN0LTFfMHF4TlZvODMzIiwidmVyc2lvbiI6MiwiY2xpZW50X2lkIjoiNjdyajliMzU4dTNxZXA1czNwM2UxdDZtMGciLCJvcmlnaW5fanRpIjoiN2VhYmY5ZGQtZDlhMC00ZDQ0LTk2YTktNGI5NDU3ZTMzNGNmIiwiY3VzdG9tOnRlbmFudElkIjoiVVNFUl9NRVRYMTROSF9BQkxBSVIiLCJldmVudF9pZCI6ImU0MzAxNTVhLWMzMjAtNDNlZi1iZjliLTAzMDkzODNhN2M0NSIsInRva2VuX3VzZSI6ImFjY2VzcyIsInNjb3BlIjoib3BlbmlkIHByb2ZpbGUgZW1haWwiLCJhdXRoX3RpbWUiOjE3NTYzNzI5MzUsImV4cCI6MTc1NjM3NjUzNSwiaWF0IjoxNzU2MzcyOTM2LCJqdGkiOiI1MTljYmIxNC03YWE5LTQ0YmUtYjIxMC03MzY2MTZiNDQzMDIiLCJ1c2VybmFtZSI6Im1jcC11c2VyMSJ9.j8MJtdBqs_FhenAn9wG_guUbwGOKfoHkBS7sUBQid5MmG0exiWFT1u_T5Nm3w_F4OFXs5bgoH25R6KWdwG9JKTwAh8XRFLmZd0NlCmlAXTVUuuT-u2jGht8c0l1rJ6ZMTxmjzgj85mmlUysUht_tF-Rnw3ZErofForddt5vploAYtDKm1xfPcpHZhzwti8Hpjmeg2_gD2r-ycfthFss7huV1J4N2qYpkH2PMrm1J1T_vTaHAo1uNc1-cwpHgl57WPSIfMVVVk8aHapooDOE79yu9N7c__qV02z-kK0iiKGAI5YRrgW86wo3VGdPc2RR3DJJHTcvIlEF0zLEPOMGqbg","refresh_token":"eyJjdHkiOiJKV1QiLCJlbmMiOiJBMjU2R0NNIiwiYWxnIjoiUlNBLU9BRVAifQ.shEDdttcwOPnbRzXOa7-fR1d59C-XONzrgaogsUqP_BMVGcODz4uV2EEsXinrSMbOdu0dfzMWu_z1EOkEcEBDY1Vz75aLOQ1gH0ebp0pESdxn4CDDNqjklLDiypvm5QaDGcyenlWx0wlR_JKGc_8sRxxhFlFKk0i7QP75xR0h9muuotOvYxyavIXhAijhRXEzQowVI4jSlqtg8Q0EiNeu89GBEcGjogQDnumx9OsSho5d1zrJ6jplbA53cXihA4BAx_G_EWUaPl9jQQcniTozCbFbo3DTKTFzxVMJ_hURkej_bqUrdQPpj3Q51iDA94NY8ktd-dMFJnAeaWEX_xL_w.gK4Zg6oHvmWZAtVg.FN1_E5j2taWbRRFor3s9oaCG25eNnoOW7LFIUmlX2RAsJiYy9DYS5SXzP5D45m-jk0UiIYuVEjECzwu-SVbudi0hAcGCFenNubWKs2KetDv6bp0u7BWVe2NPG_1_wxCjzEYTcG6bhEp0Wt13d7DImzX7dsAoTPo_hnMGxlasRCyn0qjCXRFLuQPtpUqkN73ntZ39MQOjrsQ_H5BoAwQo3pPYShPumNwUA116Wp4f2HIkj3y-HyIbRK5pI-W_KYf41lxN9IWRW67UojQK19yyWK-tdYEghIQjJ26SnS0K4uXzF4q2zfXxK5nLiXXDOKtYRZg1dBxkwXjsgBrTmm9FNZszOfhSDHO8EnPu0md_HJnPkLfnBs_2cog0_7cgm3JLR09M8NGQXsVhV_1PvSyegAOFBrH0jF0BlMQbrFD-IeT4p6M50JlgQBfp-skvVUKIPTpERgeBJ43zQm56VxXriBz9Ar0zPPYY3TXIWk7yAMVpWbh8_cigqC3oiee7viYF0Kt16H5OezZNMzVsp_7Nzr2pL8DcEEhdYxV6-kd8fmrl7n6jI615Oule5lznDk4FOTIUZTp2iwTXRjNZgMmN4O9XVJiglswkW89eprJPt3An5wEAuMUakC0cjjH-xDcJDA-maSCu6rXwz_DyChNmIGhyqK16SFR8DWyRTBc138MycFk-iPDt7PxLTcFPQk4ajiOMj5_rT_CWMJRzI3uufigagfci-qUWPlyplI8ZrETQZv4S8feowUV1JIk_LFRbNev-iNyjtPz_XS5Jpoj_WgcaHDQZLXRANYiM8srmNd4u0Dp6kWUwdlj9gJc-szzksQGFi_RqIISsmDKEtpX2mLPX_xjKZYJO6EOW4KdYIOFtOYt_br6lDDoR35_sqzhEwTqZrzXFd01GqEgrP0ElwiJI06mhZdDmxviCIZ30Ir3ZM8yvxpJqtInJCUOOs9AlMbkvXcA4Imt9PHLSQJ7bS2X2xVJQwq_pnXG5cjtggU8-F-2AMNwdmmjz_uLIJHy9CwODxJ6hB5EnzYpvCyHzgvVXZ3D20aUs6RdOxVIelz3y8ULjuGgAuLav-_DRDbWufdjfFlc_b-vS69ePmuMPhAOgWTZjWu3SXX0VDZq2GxAmXolpSaBwfa4Mn7u0_cv9luV3cAeQ4zP8VjWJiCn2OVaERh4uXv8lHoh8fBSP5WYkck82ydtfdBokw2Bykhm09CKDCG7y6y14MTRWz2sGqa58rArZ8SovVjoiJ7WbNxrFvf16X7iHUTzC_GVEDL89cO4AbDJS-Df4lZlV.2nO9xWlOv8ymMuZIY4QMxw","expires_in":3600,"token_type":"Bearer"}%
